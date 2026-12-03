@@ -1,0 +1,173 @@
+<Window x:Class="MiniOCR.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MiniOCR — MiniCPM-OCR 1.0 (1.3B)"
+        Icon="/Assets/app.ico"
+        Height="780"
+        Width="1260"
+        MinHeight="560"
+        MinWidth="920"
+        AllowDrop="True"
+        DragOver="Window_DragOver"
+        Drop="Window_Drop"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackgroundBrush}">
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Top Toolbar -->
+        <Border Grid.Row="0" Background="{DynamicResource CardBackgroundBrush}" CornerRadius="6" Padding="10" Margin="0,0,0,10" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+            <DockPanel LastChildFill="False">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <Button x:Name="OpenFileButton" Content="Open JPG / PDF..." Padding="14,7" Margin="0,0,8,0"
+                            Click="OpenFileButton_Click" Background="#2563EB" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
+                    <Button x:Name="RunOcrButton" Content="Run OCR" Padding="14,7" Margin="0,0,8,0"
+                            Click="RunOcrButton_Click" IsEnabled="False" Background="#DC2626" Foreground="White" BorderThickness="0" FontWeight="SemiBold" Cursor="Hand"/>
+                    <Button x:Name="CancelButton" Content="Cancel" Padding="12,7" Margin="0,0,14,0"
+                            Click="CancelButton_Click" IsEnabled="False" Cursor="Hand"/>
+
+                    <TextBlock x:Name="PagesLabelText" Text="Pages:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,6,0" FontWeight="Medium"/>
+                    <ComboBox x:Name="PageScopeCombo" Width="135" VerticalContentAlignment="Center" Margin="0,0,6,0"
+                              SelectionChanged="PageScopeCombo_SelectionChanged" SelectedIndex="0">
+                        <ComboBoxItem x:Name="ScopeAllItem" Content="All pages" Tag="all"/>
+                        <ComboBoxItem x:Name="ScopeCurrentItem" Content="Current page" Tag="current"/>
+                        <ComboBoxItem x:Name="ScopeRangeItem" Content="Custom range" Tag="range"/>
+                    </ComboBox>
+                    <TextBox x:Name="PageRangeTextBox" Width="100" VerticalContentAlignment="Center" Padding="6,4"
+                             ToolTip="Example: 1, 3-5, 8" Visibility="Collapsed"/>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="LanguageLabelText" Text="UI:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,6,0" FontWeight="Medium"/>
+                    <ComboBox x:Name="LanguageCombo" Width="115" VerticalContentAlignment="Center" Margin="0,0,6,0"
+                              DisplayMemberPath="DisplayName" SelectedValuePath="Code"/>
+                    <Button x:Name="ApplyLanguageButton" Content="Apply" Padding="10,6" Margin="0,0,8,0"
+                            Click="ApplyLanguageButton_Click" Cursor="Hand"/>
+                    <Button x:Name="ThemeToggleButton" Content="Dark Theme" Padding="10,6" Margin="0,0,14,0"
+                            Click="ThemeToggleButton_Click" Cursor="Hand"/>
+
+                    <Button x:Name="CopyButton" Content="Copy Text" Padding="14,7" Margin="0,0,8,0"
+                            Click="CopyButton_Click" IsEnabled="False" FontWeight="SemiBold" Cursor="Hand"/>
+                    <Button x:Name="ClearButton" Content="Clear" Padding="12,7"
+                            Click="ClearButton_Click" Cursor="Hand"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Main Split View -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="48*" MinWidth="260"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="52*" MinWidth="280"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Pane: Document Preview -->
+            <Border Grid.Column="0" Background="{DynamicResource CardBackgroundBrush}" CornerRadius="6" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Padding="10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <Button x:Name="FitZoomButton" DockPanel.Dock="Right" Content="Fit (100%)" Padding="8,3"
+                                Click="FitZoomButton_Click" ToolTip="Reset zoom to fit screen (or use mouse wheel to zoom)" Cursor="Hand"/>
+                        <TextBlock x:Name="FileNameText" Text="No file loaded (drag &amp; drop JPG or PDF here)"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+
+                    <Border Grid.Row="1" Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource SurfaceBorderBrush}" BorderThickness="1" CornerRadius="4">
+                        <ScrollViewer x:Name="PreviewScrollViewer"
+                                      HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollBarVisibility="Auto"
+                                      PreviewMouseWheel="PreviewScrollViewer_PreviewMouseWheel"
+                                      PreviewMouseLeftButtonDown="PreviewScrollViewer_PreviewMouseLeftButtonDown"
+                                      PreviewMouseMove="PreviewScrollViewer_PreviewMouseMove"
+                                      PreviewMouseLeftButtonUp="PreviewScrollViewer_PreviewMouseLeftButtonUp"
+                                      LostMouseCapture="PreviewScrollViewer_LostMouseCapture"
+                                      SizeChanged="PreviewScrollViewer_SizeChanged">
+                            <Grid x:Name="PreviewContainer" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Image x:Name="PreviewImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Margin="4"/>
+                            </Grid>
+                        </ScrollViewer>
+                    </Border>
+
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+                        <Button x:Name="PrevPageButton" Content="◀ Prev" Padding="10,4" Margin="0,0,10,0"
+                                Click="PrevPageButton_Click" IsEnabled="False" Cursor="Hand"/>
+                        <TextBlock x:Name="PageIndicatorText" Text="Page 0 / 0" VerticalAlignment="Center" Foreground="{DynamicResource StatusTextBrush}" FontWeight="Medium"/>
+                        <Button x:Name="NextPageButton" Content="Next ▶" Padding="10,4" Margin="10,0,0,0"
+                                Click="NextPageButton_Click" IsEnabled="False" Cursor="Hand"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent" ResizeBehavior="PreviousAndNext"/>
+
+            <!-- Right Pane: Recognized Text Output -->
+            <Border Grid.Column="2" Background="{DynamicResource CardBackgroundBrush}" CornerRadius="6" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Padding="10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock x:Name="RecognizedTextHeader" Grid.Row="0" Text="Recognized Text (Markdown)" Foreground="{DynamicResource SecondaryTextBrush}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+                    <TextBox x:Name="OutputTextBox" Grid.Row="1"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Auto"
+                             FontFamily="Consolas, Segoe UI"
+                             FontSize="13"
+                             Padding="10"
+                             BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                             Background="{DynamicResource OutputBackgroundBrush}"
+                             Foreground="{DynamicResource PrimaryTextBrush}"
+                             TextChanged="OutputTextBox_TextChanged"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Bottom Status Bar + Collapsible Mini Log -->
+        <Border Grid.Row="2" Background="{DynamicResource CardBackgroundBrush}" CornerRadius="6" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Padding="10,8" Margin="0,10,0,0">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="240"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock x:Name="StatusText" Grid.Column="0" Text="Initializing..." VerticalAlignment="Center" Foreground="{DynamicResource StatusTextBrush}" TextTrimming="CharacterEllipsis"/>
+                    <ProgressBar x:Name="StatusProgressBar" Grid.Column="1" Height="14" Minimum="0" Maximum="100" Value="0" Visibility="Collapsed" Margin="12,0,0,0"/>
+                </Grid>
+
+                <Expander x:Name="MiniLogExpander" Header="Mini Log" IsExpanded="False" Expanded="MiniLogExpander_Expanded" Margin="0,6,0,0" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12">
+                    <TextBox x:Name="MiniLogTextBox"
+                             Height="125"
+                             Margin="0,6,0,0"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="NoWrap"
+                             VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Auto"
+                             FontFamily="Consolas"
+                             FontSize="11"
+                             Background="#111827"
+                             Foreground="#D1D5DB"
+                             BorderBrush="#374151"
+                             Padding="6"/>
+                </Expander>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

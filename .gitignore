@@ -1,0 +1,23 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+publish/
+MiniOCR.exe
+*.pdb
+
+# Local AI models & runtime binaries (too large for git)
+.cache/
+models/
+*.gguf
+*.bin
+llama/
+tools/
+
+# Logs & temp files
+*.log
+*.tmp
+temp/
