@@ -54,3 +54,12 @@
 - Title bar follows the theme via DWM (`DwmSetWindowAttribute` dark mode, plus caption/text color on Windows 11).
 - Solution builds with 0 errors and 0 warnings; root `MiniOCR.exe` republished.
 - Dark mode: ComboBoxes (language, page scope) and their dropdown lists now use theme-aware templates and brushes (`App.xaml`). Solution builds with 0 errors and 0 warnings; root `MiniOCR.exe` republished.
+
+## 2026-12-06
+- Bug-fix audit and fixes:
+  - `App.xaml`: forwarded `Background`/`BorderBrush`/`BorderThickness` to the `ComboBox` `ToggleButton` so the closed box properly uses dark-mode brushes, and added disabled opacity trigger.
+  - `MainWindow.xaml`: bound `PageRangeTextBox` colors (`Background`, `Foreground`, `BorderBrush`, `CaretBrush`) to dynamic theme brushes for Dark Mode.
+  - `LocalizationService.cs`: fixed misleading `LoadedSinglePage` message (said "Starting OCR..." even though OCR waits for the user to click Run OCR).
+  - `MainWindow.xaml.cs`: prevented stale `FlushStreamingDeltaToUi` timer callbacks from running after OCR cancellation/error and overwriting status/progress; ensured `uiFlushTimer` is disposed via `await using`.
+  - `DocumentLoader.cs`: fixed `LoadedDocument.Dispose()` race with `GetPageAsync()` (`ObjectDisposedException` on `_renderLock.Release()`), preserved alpha during high-res downscaling so transparent PNGs composite onto white instead of black, and normalized `.webp` via SkiaSharp so WPF preview always decodes reliably.
+- Verified `build.bat` succeeds with 0 warnings and 0 errors; root `MiniOCR.exe` republished.

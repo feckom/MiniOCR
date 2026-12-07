@@ -494,9 +494,15 @@ public partial class MainWindow : Window
                 int stepCopy = step;
                 int totalSteps = selectedIndices.Count;
                 int pageNumber = page.PageNumber;
+                bool pageFinished = false;
 
                 void FlushStreamingDeltaToUi()
                 {
+                    if (pageFinished)
+                    {
+                        return;
+                    }
+
                     string chunk;
                     lock (deltaLock)
                     {
@@ -528,26 +534,33 @@ public partial class MainWindow : Window
                         pageSw.Elapsed.TotalSeconds);
                 }
 
-                using var uiFlushTimer = new Timer(
+                await using (var uiFlushTimer = new Timer(
                     _ => Dispatcher.InvokeAsync(FlushStreamingDeltaToUi, DispatcherPriority.Background),
                     null,
                     dueTime: 75,
-                    period: 75);
-
-                await _llamaService.RecognizeImageStreamingAsync(
-                    page.ImageBytes,
-                    page.MimeType,
-                    delta =>
+                    period: 75))
+                {
+                    try
                     {
-                        lock (deltaLock)
-                        {
-                            pendingDelta.Append(delta);
-                        }
-                    },
-                    cancellationToken: cts.Token);
+                        await _llamaService.RecognizeImageStreamingAsync(
+                            page.ImageBytes,
+                            page.MimeType,
+                            delta =>
+                            {
+                                lock (deltaLock)
+                                {
+                                    pendingDelta.Append(delta);
+                                }
+                            },
+                            cancellationToken: cts.Token);
 
-                await uiFlushTimer.DisposeAsync();
-                FlushStreamingDeltaToUi();
+                        FlushStreamingDeltaToUi();
+                    }
+                    finally
+                    {
+                        pageFinished = true;
+                    }
+                }
 
                 pageSw.Stop();
                 StatusProgressBar.IsIndeterminate = false;

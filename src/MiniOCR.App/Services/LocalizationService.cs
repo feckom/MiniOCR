@@ -443,12 +443,12 @@ public sealed class LocalizationService
         },
         ["LoadedSinglePage"] = new()
         {
-            ["en"] = "Loaded 1 page. Starting OCR...",
-            ["sk"] = "Načítaná 1 strana. Spúšťam OCR...",
-            ["pl"] = "Wczytano 1 stronę. Uruchamianie OCR...",
-            ["de"] = "1 Seite geladen. Starte OCR...",
-            ["cs"] = "Načtena 1 strana. Spouštím OCR...",
-            ["ru"] = "Загружена 1 страница. Запуск OCR..."
+            ["en"] = "Loaded 1 page. Click Run OCR to recognize text.",
+            ["sk"] = "Načítaná 1 strana. Klikni na Spustiť OCR.",
+            ["pl"] = "Wczytano 1 stronę. Kliknij Uruchom OCR.",
+            ["de"] = "1 Seite geladen. Klicken Sie auf OCR starten.",
+            ["cs"] = "Načtena 1 strana. Klikněte na Spustit OCR.",
+            ["ru"] = "Загружена 1 страница. Нажмите Запустить OCR."
         },
         ["LoadedMultiPageFormat"] = new()
         {

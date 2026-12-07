@@ -22,9 +22,11 @@ public sealed class LoadedDocument : IDisposable
     private readonly string? _pdfFilePath;
     private readonly DocumentPage? _singleImagePage;
     private readonly SemaphoreSlim _renderLock = new(1, 1);
+    private readonly object _cacheSync = new();
     private readonly Dictionary<int, DocumentPage> _pageCache = new();
     private readonly LinkedList<int> _lruOrder = new();
-    private bool _disposed;
+    private readonly CancellationTokenSource _disposeCts = new();
+    private volatile bool _disposed;
 
     public string FileName { get; }
     public int PageCount { get; }
@@ -103,33 +105,47 @@ public sealed class LoadedDocument : IDisposable
             return _singleImagePage;
         }
 
-        await _renderLock.WaitAsync(cancellationToken);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _disposeCts.Token);
+        var effectiveToken = linkedCts.Token;
+
+        await _renderLock.WaitAsync(effectiveToken);
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            if (_pageCache.TryGetValue(pageIndex, out var cached))
+            lock (_cacheSync)
             {
-                TouchLru(pageIndex);
-                return cached;
+                if (_pageCache.TryGetValue(pageIndex, out var cached))
+                {
+                    TouchLru(pageIndex);
+                    return cached;
+                }
             }
 
             var pdfPath = _pdfFilePath!;
             var rendered = await Task.Run(() =>
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                effectiveToken.ThrowIfCancellationRequested();
                 using var stream = new FileStream(pdfPath, FileMode.Open, FileAccess.Read, FileShare.Read);
                 return RenderSinglePdfPage(stream, pageIndex);
-            }, cancellationToken);
+            }, effectiveToken);
 
-            if (_pageCache.Count >= MaxCachedPdfPages && _lruOrder.First is { } oldestNode)
+            lock (_cacheSync)
             {
-                _pageCache.Remove(oldestNode.Value);
-                _lruOrder.RemoveFirst();
-            }
+                if (_disposed)
+                {
+                    throw new ObjectDisposedException(nameof(LoadedDocument));
+                }
 
-            _pageCache[pageIndex] = rendered;
-            _lruOrder.AddLast(pageIndex);
+                if (_pageCache.Count >= MaxCachedPdfPages && _lruOrder.First is { } oldestNode)
+                {
+                    _pageCache.Remove(oldestNode.Value);
+                    _lruOrder.RemoveFirst();
+                }
+
+                _pageCache[pageIndex] = rendered;
+                _lruOrder.AddLast(pageIndex);
+            }
             return rendered;
         }
         finally
@@ -188,8 +204,9 @@ public sealed class LoadedDocument : IDisposable
             _ => "image/jpeg"
         };
 
-        // Keep original bytes directly when dimensions are reasonable, orientation is upright, and format is compact.
-        if (!needsOrientationFix && !needsDownscale && mime is "image/jpeg" or "image/png" or "image/webp")
+        // Keep original bytes directly when dimensions are reasonable, orientation is upright, and format is
+        // natively supported by WPF BitmapImage (JPEG/PNG). WebP and BMP are normalized to JPEG via SkiaSharp.
+        if (!needsOrientationFix && !needsDownscale && mime is "image/jpeg" or "image/png")
         {
             return new DocumentPage(1, rawBytes, mime);
         }
@@ -291,7 +308,7 @@ public sealed class LoadedDocument : IDisposable
                 double scale = (double)MaxImageLongEdgePx / longEdge;
                 int newW = Math.Max(1, (int)Math.Round(width * scale));
                 int newH = Math.Max(1, (int)Math.Round(height * scale));
-                var resizedInfo = new SKImageInfo(newW, newH, SKColorType.Rgba8888, SKAlphaType.Opaque);
+                var resizedInfo = new SKImageInfo(newW, newH, SKColorType.Rgba8888, sourceBitmap.AlphaType);
                 targetBitmap = sourceBitmap.Resize(resizedInfo, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear))
                     ?? throw new InvalidOperationException("Failed to resize high-resolution page image.");
                 ownsTarget = true;
@@ -342,9 +359,13 @@ public sealed class LoadedDocument : IDisposable
             return;
         }
         _disposed = true;
-        _pageCache.Clear();
-        _lruOrder.Clear();
-        _renderLock.Dispose();
+        _disposeCts.Cancel();
+        _disposeCts.Dispose();
+        lock (_cacheSync)
+        {
+            _pageCache.Clear();
+            _lruOrder.Clear();
+        }
     }
 }
 
