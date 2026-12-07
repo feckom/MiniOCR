@@ -90,7 +90,7 @@ The screenshot above is the main window with no document loaded. Screenshots of 
 
 ## Third-party components and licenses
 
-MiniOCR's own license is not yet chosen; the repository currently has no LICENSE file.
+MiniOCR itself is released under the [MIT License](LICENSE).
 
 Third-party components keep their own licenses and are not covered by this repository:
 
